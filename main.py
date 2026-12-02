@@ -16,10 +16,11 @@ Why this should survive the race window (not just the dev window):
   not a 1-minute wiggle. Short-horizon momentum, dip-buying and washout
   entries were all tested offline on the dev window and lose money after the
   ~42 bps round-trip cost, so this bot does none of them.
-- Entries and exits are staged in tranches (TWAP-style): 20/15/15% of equity
-  in, one third of the position out per bar. Staging cuts per-fill price
-  impact (each bar's pool starts fresh) and reaches the 20-trade guardrail
-  without inventing extra round trips.
+- Entries and exits are staged in tranches (TWAP-style): 10% of equity per
+  bar on the way in, one fifth of the position per bar on the way out.
+  Staging cuts per-fill price impact (each bar's pool starts fresh) and
+  reaches the 20-trade guardrail without inventing extra round trips: two
+  regime round trips at 5 + 5 trades each is 20 trades.
 - No wall clock, no network, no randomness: every decision is an integer
   function of the closes seen so far, so two runs are byte-identical.
 
@@ -46,8 +47,8 @@ CRASH_BPS = -50         # sell everything at once if the leader drops below this
 COOLDOWN = 30           # bars to wait before re-entering an asset just sold
 MAX_SLIP_BPS = 200      # per-order max slippage vs the latest close
 TARGET_BPS = 5000       # 50% of equity: the most one position may hold
-BUY_TRANCHES = (2000, 1500, 1500)   # bps of equity, bought on 3 bars
-SELL_PARTS = 3          # exit in thirds, one third per bar
+BUY_TRANCHES = (1000, 1000, 1000, 1000, 1000)  # bps of equity, 5 bars
+SELL_PARTS = 5          # exit in fifths, one fifth per bar
 MIN_NOTIONAL = 1_000_000  # 1 USDC in quote units
 
 
@@ -184,7 +185,7 @@ class LeaderRotation:
                 self.last_exit[sym] = state.seq
             elif sym != lead or ret < EXIT_BPS:
                 self.sell_plan[sym] = self._split_qty(held.qty)
-                # Send the first third right away on this same bar.
+                # Send the first fifth right away on this same bar.
                 parts = self.sell_plan[sym]
                 qty = parts.pop(0)
                 value = state.value(sym, qty)
